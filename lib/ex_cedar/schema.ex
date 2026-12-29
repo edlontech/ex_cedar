@@ -18,7 +18,14 @@ defmodule ExCedar.Schema do
   Returns `{:error, %ExCedar.Error.Invalid{}}` on a schema syntax error.
   """
   def compile(text) when is_binary(text) do
-    wrap_nif(Native.schema_from_str(text))
+    with {:ok, schema, _warnings} <- compile_with_warnings(text), do: {:ok, schema}
+  end
+
+  @doc "Parses Cedar schema text and returns `{:ok, handle, warning_messages}` or `{:error, reason}`."
+  def compile_with_warnings(text) when is_binary(text) do
+    with {:ok, {schema, warnings}} <- wrap_nif(Native.schema_from_str(text)) do
+      {:ok, schema, warnings}
+    end
   end
 
   @doc "Like `compile/1` but raises an `ExCedar.Error` exception on failure."

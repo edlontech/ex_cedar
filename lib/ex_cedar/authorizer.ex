@@ -13,8 +13,11 @@ defmodule ExCedar.Authorizer do
       {:ok, %ExCedar.Decision{decision: :allow}} =
         ExCedar.Authorizer.authorize(ps, ents, request)
 
-  Pass `schema:` (a compiled `ExCedar.Schema` handle) to validate the request
-  shape and enable type-aware evaluation.
+  When loading entities with `schema:`, authorization reuses that schema for
+  context parsing and request validation. Passing a different handle is an error.
+  If the schema is first supplied here, Cedar validates the entities and loads
+  the action hierarchy for this call only. Load with the schema up front to
+  avoid repeating that work.
   """
 
   alias ExCedar.{Decision, EntityUid, Error, Native, Request}

@@ -12,7 +12,10 @@ pub struct PolicySetResource(pub PolicySet);
 #[rustler::resource_impl]
 impl Resource for PolicySetResource {}
 
-pub struct EntitiesResource(pub Entities);
+pub struct EntitiesResource {
+    store: Entities,
+    schema: Option<ResourceArc<SchemaResource>>,
+}
 
 #[rustler::resource_impl]
 impl Resource for EntitiesResource {}
@@ -58,17 +61,23 @@ fn cedar_version() -> &'static str {
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
-fn policy_set_from_str(text: String) -> Result<ResourceArc<PolicySetResource>, Vec<String>> {
-    match text.parse::<PolicySet>() {
+fn policy_set_from_str(
+    text: String,
+    depth_limit: usize,
+) -> Result<ResourceArc<PolicySetResource>, Vec<String>> {
+    match PolicySet::from_str_with_depth_limit(&text, depth_limit) {
         Ok(ps) => Ok(ResourceArc::new(PolicySetResource(ps))),
         Err(e) => Err(e.iter().map(|err| err.to_string()).collect()),
     }
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
-fn entities_from_json(json: String) -> Result<ResourceArc<EntitiesResource>, String> {
-    Entities::from_json_str(&json, None)
-        .map(|e| ResourceArc::new(EntitiesResource(e)))
+fn entities_from_json(
+    json: String,
+    schema: Option<ResourceArc<SchemaResource>>,
+) -> Result<ResourceArc<EntitiesResource>, String> {
+    Entities::from_json_str(&json, schema.as_ref().map(|s| &s.0))
+        .map(|store| ResourceArc::new(EntitiesResource { store, schema }))
         .map_err(|e| e.to_string())
 }
 
@@ -91,17 +100,25 @@ fn authorize(
     let resource: EntityUid = resource
         .parse()
         .map_err(|e: cedar_policy::ParseErrors| e.to_string())?;
-    let context = Context::from_json_str(&context_json, None).map_err(|e| e.to_string())?;
-    let request = Request::new(
-        principal,
-        action,
-        resource,
-        context,
-        schema.as_ref().map(|s| &s.0),
-    )
-    .map_err(|e| e.to_string())?;
+    let request_schema = schema.as_ref().or(entities.schema.as_ref()).map(|s| &s.0);
+    let context = Context::from_json_str(&context_json, request_schema.map(|s| (s, &action)))
+        .map_err(|e| e.to_string())?;
+    let request = Request::new(principal, action, resource, context, request_schema)
+        .map_err(|e| e.to_string())?;
 
-    let response = Authorizer::new().is_authorized(&request, &policy_set.0, &entities.0);
+    let validated;
+    let store = match (entities.schema.as_deref(), schema.as_deref()) {
+        (None, Some(s)) => {
+            validated = Entities::from_entities(entities.store.iter().cloned(), Some(&s.0))
+                .map_err(|e| e.to_string())?;
+            &validated
+        }
+        (Some(bound), Some(s)) if !std::ptr::eq(bound, s) => {
+            return Err("entity store was loaded with a different schema handle".into());
+        }
+        _ => &entities.store,
+    };
+    let response = Authorizer::new().is_authorized(&request, &policy_set.0, store);
 
     Ok(AuthzResult {
         decision: match response.decision() {
@@ -122,10 +139,12 @@ fn authorize(
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
-fn schema_from_str(text: String) -> Result<ResourceArc<SchemaResource>, String> {
-    Schema::from_cedarschema_str(&text)
-        .map(|(schema, _warnings)| ResourceArc::new(SchemaResource(schema)))
-        .map_err(|e| e.to_string())
+fn schema_from_str(text: String) -> Result<(ResourceArc<SchemaResource>, Vec<String>), String> {
+    let (schema, warnings) = Schema::from_cedarschema_str(&text).map_err(|e| e.to_string())?;
+    Ok((
+        ResourceArc::new(SchemaResource(schema)),
+        warnings.map(|w| w.to_string()).collect(),
+    ))
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]

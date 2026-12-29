@@ -28,7 +28,8 @@ defmodule ExCedar do
 
   Options:
   - `:schema` — Cedar schema text or a compiled `ExCedar.Schema` handle.
-    When supplied, the request is validated against the schema before evaluation.
+    Validates entities and the request, and loads action groups from the schema.
+  - `:depth_limit` sets a stricter expression depth limit as in `ExCedar.PolicySet.compile/2`.
 
   Prefer `ExCedar.Authorizer.authorize/4` with pre-compiled handles on hot
   paths to avoid recompiling on every call.
@@ -36,9 +37,9 @@ defmodule ExCedar do
   @spec authorize(String.t(), list(), Request.t(), keyword()) ::
           {:ok, Decision.t()} | {:error, term()}
   def authorize(policy_text, entities, %Request{} = request, opts \\ []) do
-    with {:ok, ps} <- PolicySet.compile(policy_text),
-         {:ok, ents} <- Entities.from_list(entities),
-         {:ok, schema} <- resolve_schema(Keyword.get(opts, :schema)) do
+    with {:ok, ps} <- PolicySet.compile(policy_text, opts),
+         {:ok, schema} <- resolve_schema(Keyword.get(opts, :schema)),
+         {:ok, ents} <- Entities.from_list(entities, schema: schema) do
       Authorizer.authorize(ps, ents, request, Keyword.put(opts, :schema, schema))
     end
   end

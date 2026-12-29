@@ -82,13 +82,41 @@ action "view" appliesTo {
   ExCedar.Validator.validate(ps, schema)
 ```
 
-You can also pass a compiled schema to `authorize` to enable type-aware evaluation and
-request shape validation:
+Use `ExCedar.Schema.compile_with_warnings/1` for `{:ok, schema, messages}` if you
+need schema compilation warnings. These are separate from policy validation findings.
+
+For repeated requests, supply the compiled schema when loading entities. Cedar
+validates attributes and action definitions, adds action groups, and uses the
+schema to decode entity references and extension values.
 
 ```elixir
-ExCedar.Authorizer.authorize(ps, ents, request, schema: schema)
-# or via the one-shot facade:
+{:ok, ents} = ExCedar.Entities.from_list(entities, schema: schema)
+ExCedar.Authorizer.authorize(ps, ents, request)
+# Or use the one-shot API:
 ExCedar.authorize(policy, entities, request, schema: schema_text)
+```
+
+`Entities.from_json/2` accepts the same option. The store retains its schema for
+context parsing and request validation. Passing a different schema handle is an
+error. If you first supply `schema:` at authorization time, Cedar validates the
+existing store and adds the schema's actions for that call only. This costs more
+per request and cannot reinterpret values already decoded without a schema.
+
+**Upgrading:** Policies using `action in Action::"group"` now see membership
+from the schema, including in `forbid` rules. Check authorization outcomes and
+correct any entity data that does not conform to your schema.
+
+### Policy depth and time values
+
+Cedar expressions have a default and maximum depth of 32. Pass a lower
+`depth_limit:` to `PolicySet.compile/2`, `compile!/2`, `from_file/2` or
+`ExCedar.authorize/4` to restrict it further. Overly deep expressions produce
+parse errors. Depth limits do not bound total input size.
+
+Use Cedar time strings in entity attributes and request context:
+
+```elixir
+%{start: ExCedar.DateTime.new("2026-01-01T00:00:00Z"), ttl: ExCedar.Duration.new("1h")}
 ```
 
 ### Policy templates

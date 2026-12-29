@@ -20,8 +20,8 @@ defmodule ExCedar.Native do
     nif_versions: ["2.15"]
 
   def cedar_version, do: :erlang.nif_error(:nif_not_loaded)
-  def policy_set_from_str(_text), do: :erlang.nif_error(:nif_not_loaded)
-  def entities_from_json(_json), do: :erlang.nif_error(:nif_not_loaded)
+  def policy_set_from_str(_text, _depth_limit), do: :erlang.nif_error(:nif_not_loaded)
+  def entities_from_json(_json, _schema), do: :erlang.nif_error(:nif_not_loaded)
   def authorize(_ps, _ents, _p, _a, _r, _ctx, _schema), do: :erlang.nif_error(:nif_not_loaded)
   def schema_from_str(_text), do: :erlang.nif_error(:nif_not_loaded)
   def schema_from_json(_json), do: :erlang.nif_error(:nif_not_loaded)

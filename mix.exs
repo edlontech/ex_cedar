@@ -57,7 +57,9 @@ defmodule ExCedar.MixProject do
           ExCedar.Entity,
           ExCedar.Request,
           ExCedar.Context,
+          ExCedar.DateTime,
           ExCedar.Decimal,
+          ExCedar.Duration,
           ExCedar.IpAddr
         ],
         Operations: [ExCedar.Authorizer, ExCedar.Validator],

@@ -7,6 +7,18 @@ defmodule ExCedar.PolicySetTest do
 
   @valid_policy "permit(principal, action, resource);"
 
+  test "rejects deeply nested expressions by default and supports stricter limits" do
+    deep = Enum.reduce(1..70, "true", fn _, expr -> "(true && #{expr})" end)
+
+    assert {:error, %ExCedar.Error.Invalid{}} =
+             PolicySet.compile("permit(principal, action, resource) when { #{deep} };")
+
+    policy = "permit(principal, action, resource) when { principal.age > 18 };"
+    assert {:ok, _} = PolicySet.compile(policy)
+    assert {:error, %ExCedar.Error.Invalid{}} = PolicySet.compile(policy, depth_limit: 1)
+    assert_raise ArgumentError, fn -> PolicySet.compile(policy, depth_limit: 0) end
+  end
+
   test "compile/1 returns {:ok, ref} for valid policy" do
     assert {:ok, ref} = PolicySet.compile(@valid_policy)
     assert is_reference(ref)

@@ -15,6 +15,19 @@ defmodule ExCedar.EntitiesTest do
     parents: []
   }
 
+  test "schema validation rejects missing and mistyped attributes in both loaders" do
+    schema = ExCedar.Schema.compile!("entity User { level: Long };")
+    user = %Entity{uid: @alice.uid}
+
+    assert {:error, %Error.Invalid{errors: [%Error.Entities{}]}} =
+             Entities.from_list([user], schema: schema)
+
+    json = Entity.to_json(%{user | attributes: %{level: "wrong"}})
+
+    assert {:error, %Error.Invalid{errors: [%Error.Entities{}]}} =
+             Entities.from_json([json], schema: schema)
+  end
+
   describe "from_list/1" do
     test "returns {:ok, ref} for valid entity list" do
       assert {:ok, ref} = Entities.from_list([@alice, @group])

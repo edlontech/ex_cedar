@@ -14,8 +14,13 @@ defmodule ExCedar.PolicySet do
 
   alias ExCedar.{EntityUid, Error, Native}
 
+  @max_depth 32
+
   @doc """
   Parses Cedar policy text and returns a compiled handle.
+
+  `:depth_limit` bounds Cedar expression depth (1 to #{@max_depth}, default
+  #{@max_depth}). Exceeding it returns a parse error.
 
       iex> {:ok, ps} = ExCedar.PolicySet.compile("permit(principal, action, resource);")
       iex> is_reference(ps)
@@ -25,10 +30,16 @@ defmodule ExCedar.PolicySet do
   errors. The error's `errors` list contains `%ExCedar.Error.Parse{}` structs
   with Cedar's parse messages.
   """
-  def compile(text) when is_binary(text) do
+  def compile(text, opts \\ []) when is_binary(text) do
+    depth = Keyword.get(opts, :depth_limit, @max_depth)
+
+    unless depth in 1..@max_depth do
+      raise ArgumentError, "expected :depth_limit to be an integer from 1 to #{@max_depth}"
+    end
+
     :telemetry.span([:ex_cedar, :compile], %{}, fn ->
       result =
-        with {:error, messages} <- Native.policy_set_from_str(text) do
+        with {:error, messages} <- Native.policy_set_from_str(text, depth) do
           entries = Enum.map(messages, &%{message: &1, span: nil})
           {:error, Error.to_class([%Error.Parse{errors: entries}])}
         end
@@ -38,16 +49,16 @@ defmodule ExCedar.PolicySet do
   end
 
   @doc "Like `compile/1` but raises an `ExCedar.Error` exception on failure."
-  def compile!(text) do
-    Error.unwrap!(compile(text))
+  def compile!(text, opts \\ []) do
+    Error.unwrap!(compile(text, opts))
   end
 
   @doc """
   Reads policy text from `path` and compiles it. Returns the same tuple
   shapes as `compile/1`, or `{:error, reason}` if the file cannot be read.
   """
-  def from_file(path) do
-    with {:ok, text} <- File.read(path), do: compile(text)
+  def from_file(path, opts \\ []) do
+    with {:ok, text} <- File.read(path), do: compile(text, opts)
   end
 
   @doc """
