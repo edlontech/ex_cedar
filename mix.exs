@@ -31,6 +31,7 @@ defmodule ExCedar.MixProject do
       links: %{"GitHub" => @source_url},
       files: [
         "lib",
+        "guides",
         "native/ex_cedar_native/src",
         "native/ex_cedar_native/.cargo",
         "native/ex_cedar_native/Cargo.toml",
@@ -40,16 +41,24 @@ defmodule ExCedar.MixProject do
         "mix.exs",
         "mix.lock",
         "README.md",
+        "usage-rules.md",
         ".formatter.exs"
       ]
     ]
   end
 
   defp docs do
+    guides = ~w(
+      guides/authorization.md
+      guides/schemas-and-validation.md
+      guides/policy-sets-and-templates.md
+    )
+
     [
-      main: "ExCedar",
+      main: "readme",
       source_url: @source_url,
-      extras: ["README.md"],
+      extras: [{"README.md", title: "Overview"} | guides],
+      groups_for_extras: [Guides: guides],
       groups_for_modules: [
         Artifacts: [ExCedar.PolicySet, ExCedar.Schema, ExCedar.Entities],
         Requests: [

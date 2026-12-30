@@ -153,7 +153,7 @@ defmodule ExCedar.PolicySet do
     end
   end
 
-  @doc "Returns the list of static policy IDs in the compiled policy set."
+  @doc "Returns the IDs of static and template-linked policies in the compiled policy set."
   def policy_ids(policy_set) do
     Native.policy_set_policy_ids(policy_set)
   end
