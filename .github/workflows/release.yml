@@ -87,6 +87,9 @@ jobs:
         run: mix deps.get
 
       - name: Generate precompiled checksum file
+        # The task compiles ExCedar.Native before the new checksums exist.
+        env:
+          EX_CEDAR_BUILD: "1"
         run: mix rustler_precompiled.download ExCedar.Native --all
 
       - name: Publish to Hex

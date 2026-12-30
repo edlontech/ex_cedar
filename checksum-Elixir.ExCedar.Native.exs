@@ -1,8 +1,8 @@
 %{
-  "ex_cedar_native-v0.1.2-nif-2.15-x86_64-pc-windows-msvc.dll.tar.gz" => "sha256:6f37c29d44fdf0318f9ce5fef94cb01a1cb6b177490ae5cd6afc7c73d7f80813",
-  "libex_cedar_native-v0.1.2-nif-2.15-aarch64-apple-darwin.so.tar.gz" => "sha256:82c57e1d85c39b33f9e297551599a270e507e7eecb7e5d94b71abf54ea750670",
-  "libex_cedar_native-v0.1.2-nif-2.15-aarch64-unknown-linux-gnu.so.tar.gz" => "sha256:f28adbc4434666f8d9d9849ae402b7db9a1e3b1aafff290273917f74bbe6a4b2",
-  "libex_cedar_native-v0.1.2-nif-2.15-aarch64-unknown-linux-musl.so.tar.gz" => "sha256:4dbf11269bdbd476322f23ad659474052ee8785bb0323b52b891d2e0eeffb6aa",
-  "libex_cedar_native-v0.1.2-nif-2.15-x86_64-unknown-linux-gnu.so.tar.gz" => "sha256:e4644d9c9759fe0e51657c530e40616275615d8ed8e390adf6290033f97a77ea",
-  "libex_cedar_native-v0.1.2-nif-2.15-x86_64-unknown-linux-musl.so.tar.gz" => "sha256:09cc9a02682c139de2f4ceaf1969525f13768fd3493688a25077e705cb017cf5",
+  "ex_cedar_native-v0.2.0-nif-2.15-x86_64-pc-windows-msvc.dll.tar.gz" => "sha256:99cf46e6a81de937eb7e112152337f8f3001821a218f88aa659638eb3f564a56",
+  "libex_cedar_native-v0.2.0-nif-2.15-aarch64-apple-darwin.so.tar.gz" => "sha256:99738e83723a16eed19426a5cce6b4a58f02e75b2815e23b521e97f7b9b6e036",
+  "libex_cedar_native-v0.2.0-nif-2.15-aarch64-unknown-linux-gnu.so.tar.gz" => "sha256:578322bb47b3f6138ddcfd6adefa98add87f4e75965241cd8e5c4a87bcec5cfb",
+  "libex_cedar_native-v0.2.0-nif-2.15-aarch64-unknown-linux-musl.so.tar.gz" => "sha256:b32ff477a06c37e187beaf66b668051a17202360a487f204ef00d7d079a8c37f",
+  "libex_cedar_native-v0.2.0-nif-2.15-x86_64-unknown-linux-gnu.so.tar.gz" => "sha256:1a3f89642a3cc35e2c2a85b525f5bafce559e40e6e8fbdee7682558615820eee",
+  "libex_cedar_native-v0.2.0-nif-2.15-x86_64-unknown-linux-musl.so.tar.gz" => "sha256:f69c298a39a384676228d78c56792183380d2f1dc846fedae3c74daabb0de9eb",
 }
