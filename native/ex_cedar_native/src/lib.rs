@@ -150,16 +150,14 @@ fn entities_from_json(
         .map_err(|e| e.to_string())
 }
 
-/// Builds the request and picks the entity store to evaluate against. A schema
-/// first supplied here validates the store and loads the action hierarchy.
-fn request_and_store<'a>(
-    entities: &'a EntitiesResource,
-    schema: &'a Option<ResourceArc<SchemaResource>>,
+fn build_request(
+    entities: &EntitiesResource,
+    schema: &Option<ResourceArc<SchemaResource>>,
     principal: &str,
     action: &str,
     resource: &str,
     context_json: &str,
-) -> Result<(Request, Cow<'a, Entities>), String> {
+) -> Result<Request, String> {
     let parse = |uid: &str| {
         uid.parse::<EntityUid>()
             .map_err(|e: cedar_policy::ParseErrors| e.to_string())
@@ -168,9 +166,14 @@ fn request_and_store<'a>(
     let request_schema = schema.as_ref().or(entities.schema.as_ref()).map(|s| &s.0);
     let context = Context::from_json_str(context_json, request_schema.map(|s| (s, &action)))
         .map_err(|e| e.to_string())?;
-    let request = Request::new(principal, action, resource, context, request_schema)
-        .map_err(|e| e.to_string())?;
+    Request::new(principal, action, resource, context, request_schema).map_err(|e| e.to_string())
+}
 
+/// A schema first supplied here validates the store and loads the action hierarchy.
+fn authorization_store<'a>(
+    entities: &'a EntitiesResource,
+    schema: &Option<ResourceArc<SchemaResource>>,
+) -> Result<Cow<'a, Entities>, String> {
     let store = match (entities.schema.as_deref(), schema.as_deref()) {
         (None, Some(s)) => Cow::Owned(
             Entities::from_entities(entities.store.iter().cloned(), Some(&s.0))
@@ -181,7 +184,7 @@ fn request_and_store<'a>(
         }
         _ => Cow::Borrowed(&entities.store),
     };
-    Ok((request, store))
+    Ok(store)
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
@@ -194,7 +197,7 @@ fn authorize(
     context_json: String,
     schema: Option<ResourceArc<SchemaResource>>,
 ) -> Result<AuthzResult, String> {
-    let (request, store) = request_and_store(
+    let request = build_request(
         &entities,
         &schema,
         &principal,
@@ -202,9 +205,42 @@ fn authorize(
         &resource,
         &context_json,
     )?;
-    let response = Authorizer::new().is_authorized(&request, &policy_set.0, &store);
+    let store = authorization_store(&entities, &schema)?;
+    Ok(authz_result(Authorizer::new().is_authorized(
+        &request,
+        &policy_set.0,
+        &store,
+    )))
+}
 
-    Ok(AuthzResult {
+#[rustler::nif(schedule = "DirtyCpu")]
+fn authorize_many(
+    policy_set: ResourceArc<PolicySetResource>,
+    entities: ResourceArc<EntitiesResource>,
+    requests: rustler::types::ListIterator<'_>,
+    schema: Option<ResourceArc<SchemaResource>>,
+) -> Vec<Result<AuthzResult, String>> {
+    let authorizer = Authorizer::new();
+    let store = authorization_store(&entities, &schema);
+    requests
+        .map(|item| {
+            // Decode separately so invalid UTF-8 cannot fail the entire NIF call.
+            let (principal, action, resource, context) = item
+                .decode::<Result<(&str, &str, &str, &str), String>>()
+                .map_err(|_| "invalid request encoding")??;
+            let request = build_request(&entities, &schema, principal, action, resource, context)?;
+            let store = store.as_deref().map_err(Clone::clone)?;
+            Ok(authz_result(authorizer.is_authorized(
+                &request,
+                &policy_set.0,
+                store,
+            )))
+        })
+        .collect()
+}
+
+fn authz_result(response: cedar_policy::Response) -> AuthzResult {
+    AuthzResult {
         decision: match response.decision() {
             Decision::Allow => AuthzDecision::Allow,
             Decision::Deny => AuthzDecision::Deny,
@@ -219,7 +255,7 @@ fn authorize(
             .errors()
             .map(|e| e.to_string())
             .collect(),
-    })
+    }
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
@@ -236,7 +272,7 @@ fn evaluate_expression(
 ) -> Result<Value, (rustler::Atom, String)> {
     let expression = Expression::parse_with_depth_limit(&expression, depth_limit)
         .map_err(|e| (atoms::parse(), e.to_string()))?;
-    let (request, store) = request_and_store(
+    let request = build_request(
         &entities,
         &schema,
         &principal,
@@ -245,6 +281,7 @@ fn evaluate_expression(
         &context_json,
     )
     .map_err(|e| (atoms::request(), e))?;
+    let store = authorization_store(&entities, &schema).map_err(|e| (atoms::request(), e))?;
     eval_expression(&request, &store, &expression)
         .map(Value)
         .map_err(|e| (atoms::evaluation(), e.to_string()))

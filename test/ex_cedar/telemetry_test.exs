@@ -76,6 +76,29 @@ defmodule ExCedar.TelemetryTest do
     end
   end
 
+  test "authorize_many emits a single span across chunks", %{ps: ps, ents: ents} do
+    ref =
+      :telemetry_test.attach_event_handlers(self(), [
+        [:ex_cedar, :authorize_many, :start],
+        [:ex_cedar, :authorize_many, :stop]
+      ])
+
+    requests =
+      List.duplicate(@alice_request, 100) ++
+        [%{@alice_request | action: EntityUid.new("bad type", "x")}]
+
+    results = ExCedar.Authorizer.authorize_many(ps, ents, requests)
+    assert length(results) == 101
+    assert {:error, %ExCedar.Error.Invalid{}} = List.last(results)
+
+    assert_received {[:ex_cedar, :authorize_many, :start], ^ref, _, %{request_count: 101}}
+
+    assert_received {[:ex_cedar, :authorize_many, :stop], ^ref, %{duration: _},
+                     %{request_count: 101, error_count: 1}}
+
+    refute_received {[:ex_cedar, :authorize_many, _], ^ref, _, _}
+  end
+
   describe "[:ex_cedar, :compile]" do
     test "emits :start and :stop on successful compile" do
       ref =

@@ -2,7 +2,7 @@ defmodule ExCedar.Telemetry do
   @moduledoc """
   Telemetry event contract for ExCedar.
 
-  ExCedar emits telemetry span events around its two native operations via
+  ExCedar emits telemetry span events around native operations via
   `:telemetry.span/3`. Each span produces a `:start` event at entry and either
   a `:stop` event on normal return or an `:exception` event when the span
   function raises.
@@ -35,6 +35,16 @@ defmodule ExCedar.Telemetry do
   Note: `policy_count` and `entity_count` are not emitted because handles are
   opaque at authorization time. Those fields will be added when introspection
   NIFs are available (planned for v0.3).
+
+  ### `[:ex_cedar, :authorize_many, :start | :stop | :exception]`
+
+  `ExCedar.Authorizer.authorize_many/4` emits one span for the entire list,
+  not one per request or native chunk. Measurements match `:authorize`.
+
+  - `:start` includes `:request_count`.
+  - `:stop` includes `:request_count` and `:error_count`. Only `{:error, _}`
+    results count as errors, not denials or policy errors inside a decision.
+  - `:exception` reports an unexpected exception as in `:authorize`.
 
   ### `[:ex_cedar, :compile, :start | :stop | :exception]`
 

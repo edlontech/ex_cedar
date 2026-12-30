@@ -157,6 +157,89 @@ defmodule ExCedarTest do
     end
   end
 
+  describe "ExCedar.Authorizer.authorize_many/4" do
+    test "preserves order and duplicates around invalid requests and evaluation errors" do
+      ps =
+        PolicySet.compile!(
+          @permit_policy <> "permit(principal, action, resource) when { context.mfa };"
+        )
+
+      {:ok, store} = Entities.from_list([])
+      allowed = %{@request | context: %{mfa: false}}
+      invalid = %{@request | principal: EntityUid.new("bad type", "alice")}
+      denied = %{@request | principal: EntityUid.new("User", "bob")}
+
+      assert [
+               {:ok, %Decision{decision: :allow, determining_policies: ["policy0"], errors: []}},
+               {:error, %Error.Invalid{errors: [%Error.Request{}]}},
+               {:ok, %Decision{decision: :deny, determining_policies: [], errors: [_]}},
+               {:ok, %Decision{decision: :allow, errors: []}}
+             ] = Authorizer.authorize_many(ps, store, [allowed, invalid, denied, allowed])
+    end
+
+    test "a late schema applies action groups and validates each request without rebinding the store" do
+      schema =
+        Schema.compile!(~S"""
+        entity User;
+        entity Document;
+        action "read";
+        action "view" in [Action::"read"] appliesTo { principal: [User], resource: [Document] };
+        """)
+
+      ps =
+        PolicySet.compile!(
+          @permit_policy <> ~S|forbid(principal, action in Action::"read", resource);|
+        )
+
+      {:ok, store} = Entities.from_list([])
+      invalid = %{@request | action: EntityUid.new("Action", "unknown")}
+
+      assert [
+               {:ok, %Decision{decision: :deny, determining_policies: ["policy1"]}},
+               {:error, %Error.Invalid{}},
+               {:ok, %Decision{decision: :deny, determining_policies: ["policy1"]}}
+             ] =
+               Authorizer.authorize_many(ps, store, [@request, invalid, @request], schema: schema)
+
+      assert [{:ok, %Decision{decision: :allow}}] =
+               Authorizer.authorize_many(ps, store, [@request])
+
+      assert [] = Authorizer.authorize_many(ps, store, [])
+    end
+
+    test "a bound store checks requests and rejects a different schema for every item" do
+      schema = Schema.compile!(@schema_text)
+      {:ok, store} = Entities.from_json([], schema: schema)
+      ps = PolicySet.compile!(@permit_policy)
+      requests = [@request, %{@request | action: EntityUid.new("Action", "unknown")}]
+
+      assert [{:ok, %Decision{decision: :allow}}, {:error, %Error.Invalid{}}] =
+               Authorizer.authorize_many(ps, store, requests)
+
+      other = Schema.compile!(@schema_text <> "entity Group;")
+
+      assert [{:error, %Error.Invalid{}}, {:error, %Error.Invalid{}}] =
+               Authorizer.authorize_many(ps, store, [@request, @request], schema: other)
+    end
+
+    test "bad context values and malformed UIDs do not discard other results" do
+      ps = PolicySet.compile!(@permit_policy)
+      {:ok, store} = Entities.from_list([])
+      bad_context = %{@request | context: %{score: 1.5}}
+      bad_uid = %{@request | resource: EntityUid.new("Document", <<255>>)}
+      truncated = %{@request | context: %{text: <<0xE2>>}}
+      requests = [@request, bad_context, bad_uid, truncated, @request]
+
+      assert [
+               {:ok, %Decision{decision: :allow}},
+               {:error, %Error.Invalid{errors: [%Error.Request{}]}},
+               {:error, %Error.Invalid{errors: [%Error.Request{}]}},
+               {:error, %Error.Invalid{errors: [%Error.Request{}]}},
+               {:ok, %Decision{decision: :allow}}
+             ] = Authorizer.authorize_many(ps, store, requests)
+    end
+  end
+
   describe "ExCedar.Authorizer.authorize/4" do
     test "authorize!/4 returns Decision on success" do
       {:ok, ps} = ExCedar.PolicySet.compile(@permit_policy)

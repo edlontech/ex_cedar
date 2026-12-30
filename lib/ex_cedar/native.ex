@@ -37,6 +37,7 @@ defmodule ExCedar.Native do
   def schema_entity_types(_schema), do: :erlang.nif_error(:nif_not_loaded)
   def schema_action_entities(_schema), do: :erlang.nif_error(:nif_not_loaded)
   def authorize(_ps, _ents, _p, _a, _r, _ctx, _schema), do: :erlang.nif_error(:nif_not_loaded)
+  def authorize_many(_ps, _ents, _requests, _schema), do: :erlang.nif_error(:nif_not_loaded)
   def schema_from_str(_text), do: :erlang.nif_error(:nif_not_loaded)
   def schema_from_json(_json), do: :erlang.nif_error(:nif_not_loaded)
   def validate(_ps, _schema, _mode), do: :erlang.nif_error(:nif_not_loaded)

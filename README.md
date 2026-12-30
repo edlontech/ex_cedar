@@ -59,6 +59,26 @@ For multiple requests against the same policy set, compile once and reuse the ha
   ExCedar.Authorizer.authorize(ps, ents, request)
 ```
 
+### Batch authorization
+
+Use `ExCedar.Authorizer.authorize_many/4` when you have a list of requests
+for the same compiled policy set and entity store:
+
+```elixir
+other = %{request | resource: ExCedar.EntityUid.new("Document", "doc2")}
+
+[{:ok, %ExCedar.Decision{decision: :allow}}, {:ok, %ExCedar.Decision{decision: :deny}}] =
+  ExCedar.Authorizer.authorize_many(ps, ents, [request, other])
+```
+
+Results stay in input order, including duplicates. An invalid request returns
+`{:error, %ExCedar.Error.Invalid{}}` in its position without discarding other
+results. A denial is a successful decision, not a request error.
+
+The same `schema:` option as `authorize/4` applies to every request. Load the
+store with the schema up front to avoid revalidating it for each native chunk
+of up to 100 requests.
+
 ### Validate
 
 Use `ExCedar.Schema` and `ExCedar.Validator` to check that your policies are consistent
@@ -202,6 +222,7 @@ ExCedar emits `:telemetry` span events around native operations. See
 Events:
 
 - `[:ex_cedar, :authorize, :start | :stop | :exception]`
+- `[:ex_cedar, :authorize_many, :start | :stop | :exception]`
 - `[:ex_cedar, :compile, :start | :stop | :exception]`
 
 ## Precompiled NIFs
