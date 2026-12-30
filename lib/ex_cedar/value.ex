@@ -24,4 +24,28 @@ defmodule ExCedar.Value do
   end
 
   defp extension(name, value), do: %{"__extn" => %{"fn" => name, "arg" => value}}
+
+  @extensions %{
+    "datetime" => DateTime,
+    "decimal" => Decimal,
+    "duration" => Duration,
+    "ip" => IpAddr
+  }
+
+  @doc """
+  Decodes Cedar JSON into the values `encode/1` accepts. An extension call this
+  library has no struct for stays a raw `"__extn"` map, which still encodes back.
+  """
+  @spec decode(term()) :: term()
+  def decode(%{"__entity" => %{"type" => type, "id" => id}}), do: EntityUid.new(type, id)
+
+  def decode(%{"__extn" => %{"fn" => name, "arg" => arg}})
+      when is_map_key(@extensions, name) and is_binary(arg) do
+    struct(@extensions[name], value: arg)
+  end
+
+  def decode(%{"__extn" => _} = raw), do: raw
+  def decode(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, decode(v)} end)
+  def decode(list) when is_list(list), do: Enum.map(list, &decode/1)
+  def decode(value), do: value
 end

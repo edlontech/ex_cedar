@@ -53,6 +53,26 @@ defmodule ExCedar.Schema do
     Error.unwrap!(from_json(json))
   end
 
+  @doc "Returns the `ExCedar.EntityUid` of every action declared in the schema."
+  def actions(schema), do: Native.schema_actions(schema)
+
+  @doc "Returns the `ExCedar.EntityUid` of every action that other actions are members of."
+  def action_groups(schema), do: Native.schema_action_groups(schema)
+
+  @doc ~S|Returns the name of every entity type declared in the schema, such as `"App::User"`.|
+  def entity_types(schema), do: Native.schema_entity_types(schema)
+
+  @doc """
+  Returns `{:ok, entities}` with an `ExCedar.Entities` handle holding the
+  schema's action entities and their hierarchy. The handle is bound to this
+  schema, so `ExCedar.Entities.add/2` validates against it.
+  """
+  def action_entities(schema) do
+    with {:error, msg} <- Native.schema_action_entities(schema) do
+      {:error, Error.to_class([%Error.Entities{message: msg}])}
+    end
+  end
+
   defp wrap_nif({:ok, _} = ok), do: ok
 
   defp wrap_nif({:error, msg}) do

@@ -1,7 +1,7 @@
 defmodule ExCedar.SchemaTest do
   use ExUnit.Case, async: true
 
-  alias ExCedar.{Error, Schema}
+  alias ExCedar.{Entities, EntityUid, Error, Schema}
 
   @valid_human_schema """
   entity User;
@@ -75,6 +75,52 @@ defmodule ExCedar.SchemaTest do
                Schema.from_json("{\"bad\": \"json schema\"}")
 
       assert is_binary(msg) and msg != ""
+    end
+  end
+
+  describe "introspection" do
+    setup do
+      schema =
+        Schema.compile!(~S"""
+        entity User;
+        entity Doc;
+        action "read";
+        action "view" in [Action::"read"] appliesTo { principal: [User], resource: [Doc] };
+        """)
+
+      %{
+        schema: schema,
+        read: EntityUid.new("Action", "read"),
+        view: EntityUid.new("Action", "view")
+      }
+    end
+
+    test "lists actions, action groups and entity types", ctx do
+      assert Enum.sort(Schema.actions(ctx.schema)) == Enum.sort([ctx.read, ctx.view])
+      assert Schema.action_groups(ctx.schema) == [ctx.read]
+      assert Enum.sort(Schema.entity_types(ctx.schema)) == ["Doc", "User"]
+    end
+
+    test "action_entities/1 returns a store holding the action hierarchy", ctx do
+      assert {:ok, ents} = Schema.action_entities(ctx.schema)
+      assert Entities.ancestors(ents, ctx.view) == [ctx.read]
+
+      assert {:error, %Error.Invalid{}} =
+               Entities.add(ents, [%ExCedar.Entity{uid: EntityUid.new("Undeclared", "x")}])
+
+      request = %ExCedar.Request{
+        principal: EntityUid.new("User", "a"),
+        action: ctx.view,
+        resource: EntityUid.new("Doc", "1")
+      }
+
+      policy =
+        ExCedar.PolicySet.compile!(~S"""
+        permit(principal, action, resource);
+        forbid(principal, action in Action::"read", resource);
+        """)
+
+      assert {:ok, %{decision: :deny}} = ExCedar.Authorizer.authorize(policy, ents, request)
     end
   end
 

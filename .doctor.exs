@@ -14,6 +14,8 @@
     ExCedar.Error.Request,
     ExCedar.Error.Context,
     ExCedar.Error.TemplateLink,
+    ExCedar.Error.PolicySet,
+    ExCedar.Error.Evaluation,
     ExCedar.Error.Native
   ],
   min_module_doc_coverage: 100,

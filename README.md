@@ -141,6 +141,48 @@ ExCedar.PolicySet.policy_ids(ps2)
 # => ["alice_policy"]
 ```
 
+### Updating and inspecting handles
+
+Updates return a new handle and leave the original usable by other processes:
+
+```elixir
+{:ok, ps3} = ExCedar.PolicySet.add(ps2, "deny_all", "forbid(principal, action, resource);")
+{:ok, ps4} = ExCedar.PolicySet.remove(ps3, "deny_all")
+{:ok, ps5} = ExCedar.PolicySet.unlink(ps4, "alice_policy")
+
+{:ok, ents2} = ExCedar.Entities.add(ents, [%ExCedar.Entity{uid: ExCedar.EntityUid.new("User", "bob")}])
+```
+
+`PolicySet.add/4` needs an id because Cedar names every policy parsed on its own
+`"policy0"`. `PolicySet.to_json/1` and `from_json/2` convert to and from Cedar's
+JSON policy set format.
+
+Read a handle without rebuilding it:
+
+```elixir
+ExCedar.PolicySet.annotations(ps, "policy0")       # => %{"owner" => "security"}
+ExCedar.PolicySet.linked_policies(ps2, template_id) # => {:ok, ["alice_policy"]}
+
+ExCedar.Entities.get(ents, alice)                   # => %ExCedar.Entity{} or nil
+ExCedar.Entities.ancestors(ents, alice)             # => [%ExCedar.EntityUid{}, ...] or nil
+ExCedar.Entities.ancestor?(ents, admins, alice)     # => true
+
+ExCedar.Schema.actions(schema)                      # also action_groups/1, entity_types/1
+{:ok, action_ents} = ExCedar.Schema.action_entities(schema)
+```
+
+`ExCedar.Entity` has a `tags` map, read in policies with `hasTag` and `getTag`.
+
+### Evaluating expressions
+
+`ExCedar.Expression.evaluate/4` evaluates Cedar expression text against a
+request and an entity store:
+
+```elixir
+ExCedar.Expression.evaluate(~S|principal in Group::"admins" && context.mfa|, ents, request)
+# => {:ok, true}
+```
+
 ## Handles
 
 `ExCedar.PolicySet.compile/1`, `ExCedar.Schema.compile/1`, and `ExCedar.Entities.from_list/1`

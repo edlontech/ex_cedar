@@ -9,7 +9,8 @@ defmodule ExCedar.PolicySet do
   task or `Application.start/2`).
 
   Use `link_template/4` to instantiate a template policy and get a new handle
-  with the linked policy included.
+  with the linked policy included. `add/4`, `remove/2` and `unlink/2` follow the
+  same rule: they return a new handle and leave the original usable.
   """
 
   alias ExCedar.{EntityUid, Error, Native}
@@ -31,11 +32,7 @@ defmodule ExCedar.PolicySet do
   with Cedar's parse messages.
   """
   def compile(text, opts \\ []) when is_binary(text) do
-    depth = Keyword.get(opts, :depth_limit, @max_depth)
-
-    unless depth in 1..@max_depth do
-      raise ArgumentError, "expected :depth_limit to be an integer from 1 to #{@max_depth}"
-    end
+    depth = depth_limit(opts)
 
     :telemetry.span([:ex_cedar, :compile], %{}, fn ->
       result =
@@ -59,6 +56,63 @@ defmodule ExCedar.PolicySet do
   """
   def from_file(path, opts \\ []) do
     with {:ok, text} <- File.read(path), do: compile(text, opts)
+  end
+
+  @doc """
+  Loads a policy set from Cedar's JSON policy set format (binary string or map).
+
+  Accepts `:depth_limit` as in `compile/2`. Returns
+  `{:error, %ExCedar.Error.Invalid{}}` if Cedar rejects the document.
+  """
+  def from_json(json, opts \\ [])
+  def from_json(term, opts) when is_map(term), do: from_json(JSON.encode!(term), opts)
+
+  def from_json(json, opts) when is_binary(json) do
+    wrap(Native.policy_set_from_json(json, depth_limit(opts)))
+  end
+
+  @doc """
+  Exports the policy set as a decoded Cedar JSON policy set map, with
+  `"staticPolicies"`, `"templates"` and `"templateLinks"` keys. The result
+  loads back with `from_json/2`.
+  """
+  def to_json(policy_set) do
+    with {:ok, json} <- wrap(Native.policy_set_to_json(policy_set)), do: JSON.decode(json)
+  end
+
+  @doc """
+  Parses one static policy from `text`, gives it `id`, and returns a **new**
+  handle that includes it. Accepts `:depth_limit` as in `compile/2`.
+
+  The ID is required because Cedar names every policy parsed on its own
+  `"policy0"`. Returns `{:error, %ExCedar.Error.Invalid{}}` if the text does not
+  parse, is a template, or the ID is already taken.
+
+      iex> {:ok, ps} = ExCedar.PolicySet.compile("permit(principal, action, resource);")
+      iex> {:ok, ps2} = ExCedar.PolicySet.add(ps, "deny_all", "forbid(principal, action, resource);")
+      iex> Enum.sort(ExCedar.PolicySet.policy_ids(ps2))
+      ["deny_all", "policy0"]
+  """
+  def add(policy_set, id, text, opts \\ []) when is_binary(id) and is_binary(text) do
+    wrap(Native.policy_set_add(policy_set, id, text, depth_limit(opts)))
+  end
+
+  @doc """
+  Returns a **new** handle without static policy `id`. Use `unlink/2` for
+  template-linked policies.
+  """
+  def remove(policy_set, id) when is_binary(id) do
+    wrap(Native.policy_set_remove(policy_set, id))
+  end
+
+  @doc """
+  Returns a **new** handle without template-linked policy `id`. The template
+  stays in the set.
+  """
+  def unlink(policy_set, id) when is_binary(id) do
+    with {:error, msg} <- Native.policy_set_unlink(policy_set, id) do
+      {:error, Error.to_class([%Error.TemplateLink{message: msg}])}
+    end
   end
 
   @doc """
@@ -108,4 +162,34 @@ defmodule ExCedar.PolicySet do
   def template_ids(policy_set) do
     Native.policy_set_template_ids(policy_set)
   end
+
+  @doc """
+  Returns the annotations of policy or template `id` as a map, or `nil` if the
+  set has no such ID. An annotation without a value, like `@reviewed`, maps to `""`.
+  """
+  def annotations(policy_set, id) when is_binary(id) do
+    Native.policy_set_annotations(policy_set, id)
+  end
+
+  @doc """
+  Returns `{:ok, ids}` with the policies linked to template `template_id`, or
+  `{:error, %ExCedar.Error.Invalid{}}` if the template does not exist.
+  """
+  def linked_policies(policy_set, template_id) when is_binary(template_id) do
+    wrap(Native.policy_set_linked_policies(policy_set, template_id))
+  end
+
+  @doc false
+  def depth_limit(opts) do
+    depth = Keyword.get(opts, :depth_limit, @max_depth)
+
+    unless depth in 1..@max_depth do
+      raise ArgumentError, "expected :depth_limit to be an integer from 1 to #{@max_depth}"
+    end
+
+    depth
+  end
+
+  defp wrap({:ok, _} = ok), do: ok
+  defp wrap({:error, msg}), do: {:error, Error.to_class([%Error.PolicySet{message: msg}])}
 end

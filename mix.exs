@@ -62,7 +62,7 @@ defmodule ExCedar.MixProject do
           ExCedar.Duration,
           ExCedar.IpAddr
         ],
-        Operations: [ExCedar.Authorizer, ExCedar.Validator],
+        Operations: [ExCedar.Authorizer, ExCedar.Validator, ExCedar.Expression],
         Results: [ExCedar.Decision, ExCedar.ValidationResult],
         Errors: [ExCedar.Error],
         Telemetry: [ExCedar.Telemetry]
