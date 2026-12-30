@@ -8,6 +8,7 @@ ExCedar lets Elixir applications check authorization requests against
 
 Add `ex_cedar` to your dependencies in `mix.exs`:
 
+<!-- x-release-please-start-version -->
 ```elixir
 def deps do
   [
@@ -15,10 +16,7 @@ def deps do
   ]
 end
 ```
-
-ExCedar downloads a precompiled NIF at compile time. On supported platforms,
-you don't need Rust. To build from source instead, install Rust and run
-`EX_CEDAR_BUILD=1 mix compile`.
+<!-- x-release-please-end -->
 
 ## Authorize a request
 
