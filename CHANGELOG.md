@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/edlontech/ex_cedar/compare/ex_cedar-v0.1.2...ex_cedar-v0.2.0) (2026-12-30)
+
+
+### Features
+
+* add authorize_many for ordered batch authorization ([ea7bc66](https://github.com/edlontech/ex_cedar/commit/ea7bc6606cc6afc89a64b0a54757a032d2b5eb99))
+* add policy set updates, entity queries, schema introspection and expression evaluation ([759077f](https://github.com/edlontech/ex_cedar/commit/759077fc4366defc964cc1ae999d36912ea5bab6))
+* enforce Cedar schemas during authorization and limit policy depth ([21692be](https://github.com/edlontech/ex_cedar/commit/21692be7c03d6e793810aab3bc3892e738ae65a2))
+
+
+### Bug Fixes
+
+* Fixes the base_url for rustler ([b2e42eb](https://github.com/edlontech/ex_cedar/commit/b2e42eb14c1b7a5c824ccacbdef19258651a70eb))
+
+
+### Documentation
+
+* Fix release-please versioning ([50fbc51](https://github.com/edlontech/ex_cedar/commit/50fbc518bce171e45b2e7accb7b3babf4a6c5948))
+
 ## [0.1.2](https://github.com/edlontech/ex_cedar/compare/ex_cedar-v0.1.1...ex_cedar-v0.1.2) (2026-06-30)
 
 
